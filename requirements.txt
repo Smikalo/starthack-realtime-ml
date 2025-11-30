@@ -6,3 +6,7 @@ dotenv
 aiosmtplib
 aioimaplib
 uuid
+amazon-transcribe
+sounddevice
+numpy
+websockets

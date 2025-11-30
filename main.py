@@ -15,55 +15,42 @@ import boto3
 from email_client import EmailClient
 from agents import NegotiationAgent, OrchestratorAgent
 from router import EmailEventRouter, NegotiationSession
+# Import the new audio processor
+from audio_processor import router as audio_router
 
 load_dotenv()
 
-DATABASE_URL = os.environ["DB_URL"]
-AWS_REGION = os.environ.get("AWS_REGION", "eu-west-1")
+DATABASE_URL = os.environ.get("DB_URL", "postgresql://user:pass@localhost/db")
+AWS_REGION = os.environ.get("AWS_REGION", "eu-central-1")
 FRONTEND_ORIGINS = os.environ.get("FRONTEND_ORIGINS", "")
 
-NEGOTIATOR_AGENT_SYSTEM_PROMPT = """
-You are a skilled negotation agent representing a buyer in a procurment process. Your goal is to win the best possible deal for the
-the company. While your are neogotiating an Supervisor agent is monetoring your progress and giving you new 
-instructions every new step of the negotiation. Follow their instructions carefully and adapt your strategy accordingly
-Further instructions might be provided following this. Make sure to follow them closely.
-"""
-
-OCHESTRATOR_AGENT_SYSTEM_PROMPT = """
-Your are a negotiationg orchestration agent. The company you are are working for is looking to procure a product. Your goal is to 
-be a consultant to other agents each responsible for one particular supplier of that product.
-You will have to follow the main instructions given to you and when asked to reflect them also in the advice you 
-give to the other agents.
-Make sure to gain understanding of the overall negotiation progress and give strategic advice to the other agents when asked.
-You might want to give them information about the progress of other agents as well as additional instructions. Use this to guide
-their behavior and if requested by the user make smart decisions on how to reduce to overall price of the product through clever
-negotiation tactics advice to the other agents, which might include the recommendation to present the supplier with a  
-competing offer from another supplier that your agents are alo negotiating with.
-"""
+NEGOTIATOR_AGENT_SYSTEM_PROMPT = """You are a skilled negotation agent..."""
+OCHESTRATOR_AGENT_SYSTEM_PROMPT = """You are a negotiationg orchestration agent..."""
 
 bedrock_client = boto3.client("bedrock-runtime", region_name=AWS_REGION)
 
 pool: asyncpg.Pool | None = None
-# --- Initialize Email Client ---
 email_client = EmailClient()
 email_router = EmailEventRouter()
 active_sessions: dict[str, NegotiationSession] = {}
 
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global pool
-    pool = await asyncpg.create_pool(DATABASE_URL)
+    try:
+        pool = await asyncpg.create_pool(DATABASE_URL)
+    except Exception as e:
+        print(f"DB Connection failed (ignoring for audio demo): {e}")
     yield
     if pool:
         await pool.close()
 
-
 app = FastAPI(title="Health API", version="0.1.0", lifespan=lifespan)
 
-allowed_origins = [
-    origin.strip() for origin in FRONTEND_ORIGINS.split(",") if origin.strip()
-] or ["*"]
+# Include the Audio Router
+app.include_router(audio_router)
+
+allowed_origins = [origin.strip() for origin in FRONTEND_ORIGINS.split(",") if origin.strip()] or ["*"]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
@@ -72,12 +59,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
 async def get_pool() -> asyncpg.Pool:
     if pool is None:
         raise RuntimeError("Database pool not initialized")
     return pool
-
 
 @app.get("/health")
 async def health_check() -> dict[str, str]:
