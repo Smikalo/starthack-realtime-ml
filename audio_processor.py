@@ -18,7 +18,8 @@ from botocore.config import Config
 sys.stdout.reconfigure(line_buffering=True)
 
 router = APIRouter()
-REGION = "eu-central-1"
+# CHANGED: Matched to your .env
+REGION = "eu-west-1"
 SAMPLE_RATE = 48000
 MAX_AWS_CHUNK_SIZE = 32 * 1024  # 32 KB Safety Limit for AWS
 
@@ -26,7 +27,8 @@ MAX_AWS_CHUNK_SIZE = 32 * 1024  # 32 KB Safety Limit for AWS
 bedrock_runtime = boto3.client(
     "bedrock-runtime",
     region_name=REGION,
-    config=Config(read_timeout=5, connect_timeout=5, retries={'max_attempts': 0})
+    # CHANGED: Increased to 20s to fix the ReadTimeout errors you saw
+    config=Config(read_timeout=20, connect_timeout=10, retries={'max_attempts': 0})
 )
 
 
